@@ -1,0 +1,91 @@
+# SSDC + SIEM en Docker (rama feature/siem)
+# Uso (desde la raíz del repo):  docker compose up -d --build
+# Variables: copiar .env.example a .env y ajustar (.env NO se versiona).
+name: ssdc-siem
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      # En postgres:18 el directorio de datos vive bajo /var/lib/postgresql
+      - ssdc-pgdata:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:5433:5432"   # solo accesible desde este equipo (p. ej. DBeaver)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # BD local en contenedor (el backend crea la BD ssdc_loc, tablas, roles y admin al arrancar)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ssdc_loc
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      BACKUP_POSTGRES_USERNAME: postgres
+      BACKUP_POSTGRES_PASSWORD: ${DB_PASSWORD}
+      # Secretos propios del laboratorio (no los de application.properties)
+      JWT_SECRET: ${JWT_SECRET}
+      APP_SECURITY_AES_SECRET: ${AES_SECRET}
+      # Servicios externos desactivados: el contenedor no usa llaves reales
+      SUPABASE_URL: http://supabase.disabled.invalid
+      SUPABASE_KEY: disabled
+      HUGGINGFACE_API_TOKEN: disabled
+      HUGGINGFACE_API_KEY: disabled
+      GROQ_API_TOKEN: disabled
+      MISTRAL_API_KEY: disabled
+      WEBSERVICES_API_TOKEN: disabled
+      # Menos ruido en logs (application.properties deja DEBUG)
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: INFO
+      LOGGING_LEVEL_ORG_UTEQ_BACKEND: INFO
+      # Eventos de seguridad que lee el SIEM
+      SIEM_LOG_PATH: /var/log/ssdc/security-events.jsonl
+    volumes:
+      - ssdc-logs:/var/log/ssdc
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:4200:80"     # el backend permite CORS desde http://localhost:4200
+
+  siem:
+    build: ./siem
+    restart: unless-stopped
+    environment:
+      SIEM_LOG_PATH: /var/log/ssdc/security-events.jsonl
+      SIEM_DB_PATH: /data/siem.db
+      SIEM_IOC_FILE: /app/ioc.txt
+      SIEM_PRIVILEGED_USERS: admin
+      SIEM_ALLOWED_NETS: 127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      R1_MIN_FAILS: "5"
+      R2_PRIOR_FAILS: "3"
+      R4_MIN_EXPORTS: "5"
+      R7_MIN_USERS: "5"
+      R8_MAX_REQ_10S: "100"
+    volumes:
+      - ssdc-logs:/var/log/ssdc:ro   # el SIEM solo lee los eventos
+      - siem-data:/data
+      - ./siem/ioc.txt:/app/ioc.txt:ro
+    ports:
+      - "127.0.0.1:8081:8081"
+
+volumes:
+  ssdc-pgdata:
+  ssdc-logs:
+  siem-data:

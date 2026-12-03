@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIEM · SSDC · UTEQ</title>
+<style>
+  :root{
+    --primary:#00A63E; --dark:#016630; --borde:#B9F8CF; --fondo:#EEF9EC; --texto:#1a1a1a; --gris:#536b50;
+    --panel:#ffffff; --tarjeta:#EEF9EC; --hover:#f9fdf9; --sombra:0 2px 6px rgba(0,0,0,.04);
+    --sombra-hover:0 8px 20px rgba(0,166,62,.12);
+    --crit:#dc2626; --crit-bg:#fee2e2; --alta:#ea580c; --alta-bg:#ffedd5; --media:#d97706; --media-bg:#fef3c7;
+    --ok:#16a34a; --ok-bg:#dcfce7; --info:#2563eb; --info-bg:#dbeafe; --neutro-bg:#e5e7eb;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  html.dark{
+    --fondo:#000; --panel:#0f0f0f; --tarjeta:#1a1a1a; --borde:rgba(255,255,255,.08); --texto:#e5e5e5; --gris:#6b7280;
+    --hover:#141414; --dark:#e5e5e5; --sombra:none; --sombra-hover:0 8px 20px rgba(0,166,62,.18);
+    --crit:#fca5a5; --crit-bg:rgba(220,38,38,.2); --alta:#fb923c; --alta-bg:rgba(234,88,12,.2);
+    --media:#fcd34d; --media-bg:rgba(217,119,6,.2); --ok:#86efac; --ok-bg:rgba(22,163,74,.2);
+    --info:#93c5fd; --info-bg:rgba(37,99,235,.2); --neutro-bg:rgba(255,255,255,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--fondo);color:var(--texto);font:14px/1.45 'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .contenedor{max-width:1240px;margin:0 auto;padding:1.5rem 1rem 2rem;display:flex;flex-direction:column;gap:1.25rem}
+
+  /* ── Cabecera tipo banner ── */
+  .hero{position:relative;overflow:hidden;border-radius:18px;padding:1.5rem 1.75rem;color:#fff;
+    background:linear-gradient(135deg,#016630 0%,#00A63E 100%);box-shadow:0 10px 30px rgba(0,166,62,.25)}
+  .hero::after{content:"";position:absolute;right:-60px;top:-60px;width:240px;height:240px;border-radius:50%;background:rgba(255,255,255,.08)}
+  .hero-top{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:flex-start}
+  .hero h1{margin:0;font-size:1.65rem;font-weight:700}
+  .hero p{margin:.25rem 0 0;opacity:.85;font-size:.92rem}
+  .acciones{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:.45rem;padding:.4rem .85rem;border-radius:20px;background:rgba(255,255,255,.16);font-size:.78rem;font-weight:600}
+  .punto{width:8px;height:8px;border-radius:50%;background:#86efac;box-shadow:0 0 0 0 rgba(134,239,172,.7);animation:pulso 1.8s infinite}
+  .punto.off{background:#fca5a5;animation:none}
+  @keyframes pulso{70%{box-shadow:0 0 0 7px rgba(134,239,172,0)}100%{box-shadow:0 0 0 0 rgba(134,239,172,0)}}
+  .btn-hero{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.45);
+    background:transparent;color:#fff;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;text-decoration:none;transition:all .2s}
+  .btn-hero:hover{background:#fff;color:var(--dark)}
+  .btn-hero.icono{width:36px;padding:0;border-radius:50%}
+  .metricas{position:relative;z-index:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin-top:1.25rem}
+  .metrica{display:flex;align-items:center;gap:.8rem;padding:.8rem 1rem;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);
+    backdrop-filter:blur(4px);transition:all .2s}
+  .metrica:hover{transform:translateY(-2px);background:rgba(255,255,255,.22)}
+  .metrica svg{width:22px;height:22px;stroke:#fff;flex-shrink:0}
+  .metrica .n{font-size:1.5rem;font-weight:700;line-height:1}
+  .metrica .t{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;opacity:.85;margin-top:.15rem}
+
+  /* ── Rejilla principal ── */
+  .principal{display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem;align-items:start}
+  @media (min-width:1050px){.principal{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}.lateral{position:sticky;top:1rem}}
+  .columna{display:flex;flex-direction:column;gap:1.25rem;min-width:0}
+  .seccion{background:var(--panel);border:1.5px solid var(--borde);border-radius:14px;box-shadow:var(--sombra);overflow:hidden}
+  .seccion-cab{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:space-between;align-items:center;padding:.9rem 1.25rem;border-bottom:1px solid var(--borde)}
+  .seccion-tit{display:flex;align-items:center;gap:.6rem;font-size:.78rem;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.06em}
+  .icono-grupo{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:var(--ok-bg)}
+  .icono-grupo svg{width:15px;height:15px;stroke:var(--ok)}
+  .icono-grupo.azul{background:var(--info-bg)} .icono-grupo.azul svg{stroke:var(--info)}
+  .icono-grupo.naranja{background:var(--alta-bg)} .icono-grupo.naranja svg{stroke:var(--alta)}
+  .sub{font-size:.78rem;color:var(--gris)}
+
+  /* ── Filtros (chips) ── */
+  .chips{display:flex;flex-wrap:wrap;gap:.4rem}
+  .chip{height:30px;padding:0 12px;border-radius:20px;border:1.5px solid var(--borde);background:transparent;color:var(--gris);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .2s}
+  .chip:hover{border-color:var(--primary);color:var(--primary)}
+  .chip.activo{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  /* ── Tarjetas de alerta ── */
+  .lista{display:flex;flex-direction:column;gap:.75rem;padding:1rem;max-height:560px;overflow:auto}
+  .alerta{display:flex;gap:1rem;align-items:flex-start;padding:1rem 1.1rem;border:1.5px solid var(--borde);border-radius:14px;background:var(--panel);transition:all .2s;box-shadow:var(--sombra)}
+  .alerta:hover{transform:translateY(-2px);box-shadow:var(--sombra-hover);border-color:var(--primary)}
+  .alerta-icono{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .alerta-icono svg{width:24px;height:24px}
+  .sev-critica .alerta-icono{background:var(--crit-bg)} .sev-critica svg{stroke:var(--crit)}
+  .sev-alta .alerta-icono{background:var(--alta-bg)} .sev-alta svg{stroke:var(--alta)}
+  .sev-media .alerta-icono{background:var(--media-bg)} .sev-media svg{stroke:var(--media)}
+  .alerta-cuerpo{flex:1;min-width:0}
+  .alerta-tit{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 .25rem;font-size:.98rem;font-weight:700}
+  .alerta-det{margin:0 0 .6rem;font-size:.84rem;color:var(--gris);line-height:1.4}
+  .meta{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.7rem}
+  .meta span{display:inline-flex;align-items:center;gap:.3rem;padding:2px 9px;border-radius:8px;background:var(--tarjeta);border:1px solid var(--borde);font-size:.72rem;color:var(--gris);font-family:var(--mono)}
+  .estados{display:flex;flex-wrap:wrap;gap:.35rem}
+  .estado-btn{height:28px;padding:0 11px;border-radius:8px;border:1.5px solid var(--borde);background:transparent;color:var(--gris);font:inherit;font-size:.74rem;font-weight:600;cursor:pointer;transition:all .2s}
+  .estado-btn:hover{border-color:var(--primary);color:var(--primary)}
+  .estado-btn.on-nueva{background:var(--info-bg);border-color:var(--info);color:var(--info)}
+  .estado-btn.on-en_revision{background:var(--media-bg);border-color:var(--media);color:var(--media)}
+  .estado-btn.on-falso_positivo{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+  .estado-btn.on-incidente{background:var(--crit-bg);border-color:var(--crit);color:var(--crit)}
+  .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+  .b-critica,.b-fail{background:var(--crit-bg);color:var(--crit)} .b-alta{background:var(--alta-bg);color:var(--alta)}
+  .b-media{background:var(--media-bg);color:var(--media)} .b-ok{background:var(--ok-bg);color:var(--ok)} .b-neutro{background:var(--neutro-bg);color:var(--gris)}
+  .vacio{display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:2rem 1rem;color:var(--gris);text-align:center;font-size:.88rem}
+  .vacio svg{width:34px;height:34px;stroke:var(--primary)}
+
+  /* ── Tabla de eventos ── */
+  .scroll{overflow:auto;max-height:420px}
+  table{width:100%;border-collapse:collapse;font-size:.85rem}
+  th{position:sticky;top:0;z-index:1;padding:.75rem 1rem;text-align:left;font-size:.72rem;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;background:var(--tarjeta)}
+  td{padding:.65rem 1rem;border-bottom:1px solid var(--borde);vertical-align:middle}
+  tbody tr{transition:background .15s} tbody tr:hover{background:var(--hover)} tbody tr:last-child td{border-bottom:none}
+  .mono{font-family:var(--mono);font-size:.78rem;white-space:nowrap}
+  td.quiebra{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+  tr.ev{cursor:pointer} tr.raw td{background:var(--tarjeta)}
+  pre{margin:0;white-space:pre-wrap;word-break:break-all;font-family:var(--mono);font-size:.76rem}
+
+  /* ── Lateral ── */
+  #grafica{padding:1rem 1.25rem .5rem}
+  #config{padding:1rem 1.25rem;display:grid;gap:.6rem}
+  .cfg{display:flex;flex-direction:column;gap:.15rem;padding:.6rem .8rem;border-radius:10px;background:var(--tarjeta);border:1px solid var(--borde)}
+  .cfg b{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--gris);font-weight:600}
+  .cfg span{font-family:var(--mono);font-size:.78rem;word-break:break-word}
+  .reglas{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.75rem;padding:1rem}
+  .regla{display:flex;flex-direction:column;gap:.45rem;padding:.9rem 1rem;border:1.5px solid var(--borde);border-radius:12px;background:var(--panel);transition:all .2s}
+  .regla:hover{transform:translateY(-2px);box-shadow:var(--sombra-hover);border-color:var(--primary)}
+  .regla.disparada{background:var(--tarjeta)}
+  .regla-cab{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+  .regla-id{font-family:var(--mono);font-weight:700;color:var(--dark)}
+  .regla h4{margin:0;font-size:.9rem}
+  .regla p{margin:0;font-size:.78rem;color:var(--gris);line-height:1.35}
+  .regla-pie{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;color:var(--gris);margin-top:auto}
+  .disparos{font-weight:700;color:var(--gris);white-space:nowrap} .disparos.si{color:var(--crit)}
+  .pie{font-size:.76rem;color:var(--gris);margin:0}
+  svg text{fill:var(--gris);font-size:10px}
+</style>
+</head>
+<body>
+<div class="contenedor">
+
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <h1>Monitoreo de seguridad · SIEM</h1>
+        <p>Sistema de Selección Docente · Seguridad Informática · UTEQ</p>
+      </div>
+      <div class="acciones">
+        <span class="pill"><span id="punto" class="punto off"></span><span id="estado">conectando…</span></span>
+        <a class="btn-hero" href="http://localhost:4200" target="_blank" rel="noopener">Ir a la aplicación</a>
+        <button class="btn-hero icono" id="tema" type="button" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="metricas" id="metricas"></div>
+  </header>
+
+  <div class="principal">
+    <div class="columna">
+      <section class="seccion">
+        <div class="seccion-cab">
+          <span class="seccion-tit"><span class="icono-grupo naranja" id="ico-alertas"></span>Alertas</span>
+          <div class="chips" id="filtro-sev"></div>
+        </div>
+        <div class="lista" id="alertas"></div>
+      </section>
+
+      <section class="seccion">
+        <div class="seccion-cab">
+          <span class="seccion-tit"><span class="icono-grupo azul" id="ico-eventos"></span>Eventos recientes</span>
+          <div class="chips" id="filtro-ev"></div>
+        </div>
+        <div class="scroll" id="eventos"></div>
+      </section>
+    </div>
+
+    <div class="columna lateral">
+      <section class="seccion">
+        <div class="seccion-cab"><span class="seccion-tit"><span class="icono-grupo" id="ico-act"></span>Actividad · 30 min</span></div>
+        <div id="grafica"></div>
+      </section>
+      <section class="seccion">
+        <div class="seccion-cab"><span class="seccion-tit"><span class="icono-grupo azul" id="ico-cfg"></span>Configuración</span></div>
+        <div id="config"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="seccion">
+    <div class="seccion-cab">
+      <span class="seccion-tit"><span class="icono-grupo" id="ico-reglas"></span>Reglas de correlación</span>
+      <span class="sub">El contador muestra cuántas veces se disparó cada regla</span>
+    </div>
+    <div class="reglas" id="reglas"></div>
+  </section>
+
+  <p class="pie">Los eventos los emite el backend del SSDC (login y peticiones a /api). Todo texto mostrado proviene de los logs y se inserta como texto plano. Horas en tu zona horaria local.</p>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const hora = (ts) => { const d = new Date(ts); return isNaN(d) ? ts : d.toLocaleTimeString(); };
+function el(tag, texto, clase, attrs) {
+  const e = document.createElement(tag);
+  if (texto !== undefined && texto !== null) e.textContent = String(texto);
+  if (clase) e.className = clase;
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function badge(texto, clase) { return el('span', texto, 'badge ' + clase); }
+const SEV = { critica: 'crítica', alta: 'alta', media: 'media' };
+
+// Los trazos SVG son constantes de este script, nunca datos de los logs.
+const TR = {
+  db: 'M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4',
+  alerta: 'M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z',
+  escudo: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751z',
+  reloj: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
+  barras: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z',
+  ajustes: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z',
+  lista: 'M4 6h16M4 10h16M4 14h16M4 18h16',
+  ok: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'
+};
+function svg(trazo, extra) {
+  return '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' + (extra || '') + '><path d="' + trazo + '"/></svg>';
+}
+function icono(id, trazo) { $(id).innerHTML = svg(trazo); }
+
+let datos = null, filtroSev = 'todas', filtroEv = 'todos';
+const abiertos = new Set();
+
+function chips(id, opciones, actual, alElegir) {
+  const c = $(id); c.replaceChildren();
+  opciones.forEach(([v, t]) => {
+    const b = el('button', t, 'chip' + (v === actual ? ' activo' : ''), { type: 'button' });
+    b.addEventListener('click', () => alElegir(v)); c.appendChild(b);
+  });
+}
+
+function pintarMetricas(s) {
+  const m = [['Eventos', s.eventos, 'db'], ['Alertas', s.alertas, 'alerta'], ['Críticas', s.criticas, 'escudo'], ['Altas', s.altas, 'alerta'], ['Medias', s.medias, 'barras'], ['Sin triar', s.sin_triar, 'reloj']];
+  const c = $('metricas'); c.replaceChildren();
+  m.forEach(([t, n, ic]) => {
+    const d = el('div', null, 'metrica'); d.insertAdjacentHTML('beforeend', svg(TR[ic]));
+    const x = el('div'); x.appendChild(el('div', n, 'n')); x.appendChild(el('div', t, 't')); d.appendChild(x); c.appendChild(d);
+  });
+}
+
+async function triaje(id, estado) {
+  await fetch('/api/alerts/' + id + '/triage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado }) });
+  cargar(true);
+}
+const ESTADOS = [['nueva', 'Nueva'], ['en_revision', 'En revisión'], ['falso_positivo', 'Falso positivo'], ['incidente', 'Incidente']];
+
+function pintarAlertas() {
+  chips('filtro-sev', [['todas', 'Todas'], ['critica', 'Críticas'], ['alta', 'Altas'], ['media', 'Medias']], filtroSev, v => { filtroSev = v; pintarAlertas(); });
+  const c = $('alertas'); const top = c.scrollTop; c.replaceChildren();
+  const lista = datos.alertas.filter(a => filtroSev === 'todas' || a.sev === filtroSev);
+  if (!lista.length) {
+    const v = el('div', null, 'vacio'); v.insertAdjacentHTML('beforeend', svg(TR.ok));
+    v.appendChild(el('span', datos.alertas.length ? 'No hay alertas con ese filtro.' : 'Sin alertas todavía. Lanza un escenario con lab.py para generarlas.'));
+    c.appendChild(v); return;
+  }
+  lista.forEach(a => {
+    const card = el('article', null, 'alerta sev-' + a.sev);
+    const ic = el('div', null, 'alerta-icono'); ic.insertAdjacentHTML('beforeend', svg(TR.alerta)); card.appendChild(ic);
+    const cu = el('div', null, 'alerta-cuerpo');
+    const tit = el('h3', null, 'alerta-tit'); tit.appendChild(el('span', a.rule + ' · ' + a.name)); tit.appendChild(badge(SEV[a.sev] || a.sev, 'b-' + a.sev)); cu.appendChild(tit);
+    cu.appendChild(el('p', a.detail, 'alerta-det'));
+    const lat = (a.creada && a.ts) ? (new Date(a.creada) - new Date(a.ts)) / 1000 : null;
+    const meta = el('div', null, 'meta');
+    meta.appendChild(el('span', hora(a.ts))); meta.appendChild(el('span', 'clave: ' + a.key));
+    meta.appendChild(el('span', 'latencia: ' + (lat === null || isNaN(lat) ? '—' : lat.toFixed(2) + ' s')));
+    cu.appendChild(meta);
+    const es = el('div', null, 'estados');
+    ESTADOS.forEach(([v, t]) => {
+      const b = el('button', t, 'estado-btn' + (a.estado === v ? ' on-' + v : ''), { type: 'button' });
+      b.addEventListener('click', () => { if (a.estado !== v) triaje(a.id, v); }); es.appendChild(b);
+    });
+    cu.appendChild(es); card.appendChild(cu); c.appendChild(card);
+  });
+  c.scrollTop = top;
+}
+
+function pintarEventos() {
+  chips('filtro-ev', [['todos', 'Todos'], ['auth', 'Autenticación'], ['web', 'Web'], ['error', 'Errores']], filtroEv, v => { filtroEv = v; pintarEventos(); });
+  const c = $('eventos'); const top = c.scrollTop; c.replaceChildren();
+  const lista = datos.eventos.filter(e => filtroEv === 'todos' || (filtroEv === 'error' ? (e.status >= 400 || e.result === 'fail') : e.source === filtroEv));
+  if (!lista.length) { c.appendChild(el('div', 'Sin eventos para mostrar. Inicia sesión en la app (http://localhost:4200).', 'vacio')); return; }
+  const t = el('table'); const th = el('thead'); const trh = el('tr');
+  ['Hora', 'Fuente', 'Evento', 'Resultado', 'Usuario', 'IP', 'Detalle'].forEach(h => trh.appendChild(el('th', h))); th.appendChild(trh); t.appendChild(th);
+  const tb = el('tbody');
+  lista.forEach(e => {
+    const tr = el('tr', null, 'ev');
+    tr.appendChild(el('td', hora(e.ts), 'mono')); tr.appendChild(el('td', e.source)); tr.appendChild(el('td', e.event));
+    const tdR = el('td');
+    if (e.source === 'auth') tdR.appendChild(badge(e.result || '-', e.result === 'success' ? 'b-ok' : 'b-fail'));
+    else tdR.appendChild(badge(e.status != null ? e.status : '-', (e.status >= 400) ? 'b-fail' : 'b-neutro'));
+    tr.appendChild(tdR); tr.appendChild(el('td', e.usuario || '—', 'mono')); tr.appendChild(el('td', e.ip || '—', 'mono'));
+    tr.appendChild(el('td', e.source === 'auth' ? (e.reason || '') : ((e.method || '') + ' ' + (e.path || '')), 'mono quiebra'));
+    const raw = el('tr', null, 'raw'); raw.style.display = abiertos.has(e.id) ? '' : 'none';
+    const td = el('td', null, null, { colspan: 7 }); td.appendChild(el('pre', e.raw)); raw.appendChild(td);
+    tr.addEventListener('click', () => { const o = raw.style.display !== 'none'; raw.style.display = o ? 'none' : ''; if (o) abiertos.delete(e.id); else abiertos.add(e.id); });
+    tb.appendChild(tr); tb.appendChild(raw);
+  });
+  t.appendChild(tb); c.appendChild(t); c.scrollTop = top;
+}
+
+function pintarGrafica() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const se = datos.serie_eventos, sa = datos.serie_alertas;
+  const minutos = []; const ahora = new Date();
+  for (let i = 29; i >= 0; i--) minutos.push(new Date(ahora.getTime() - i * 60000).toISOString().slice(0, 16));
+  const ev = Object.fromEntries(se.map(x => [x.m, x.c])), al = Object.fromEntries(sa.map(x => [x.m, x.c]));
+  const max = Math.max(1, ...minutos.map(m => ev[m] || 0));
+  const W = 360, H = 150, base = 122, bw = W / 30;
+  const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('width', '100%'); s.setAttribute('role', 'img');
+  s.setAttribute('aria-label', 'Eventos por minuto (barras) y alertas por minuto (marcas rojas) en los últimos 30 minutos');
+  const defs = document.createElementNS(NS, 'defs'); const g = document.createElementNS(NS, 'linearGradient');
+  g.setAttribute('id', 'grad'); g.setAttribute('x1', '0'); g.setAttribute('y1', '0'); g.setAttribute('x2', '0'); g.setAttribute('y2', '1');
+  [['0', '#00A63E', '1'], ['1', '#00A63E', '.35']].forEach(([o, c, op]) => { const st = document.createElementNS(NS, 'stop'); st.setAttribute('offset', o); st.setAttribute('stop-color', c); st.setAttribute('stop-opacity', op); g.appendChild(st); });
+  defs.appendChild(g); s.appendChild(defs);
+  [0, .5, 1].forEach(f => { const l = document.createElementNS(NS, 'line'); const y = base - f * 100; l.setAttribute('x1', 0); l.setAttribute('x2', W); l.setAttribute('y1', y); l.setAttribute('y2', y); l.setAttribute('stroke', 'var(--borde)'); l.setAttribute('stroke-dasharray', f ? '3 3' : ''); s.appendChild(l); });
+  minutos.forEach((m, i) => {
+    const h = ((ev[m] || 0) / max) * 100;
+    const r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', i * bw + 1); r.setAttribute('y', base - h); r.setAttribute('width', bw - 2); r.setAttribute('height', h); r.setAttribute('rx', 2); r.setAttribute('fill', 'url(#grad)');
+    const t = document.createElementNS(NS, 'title'); t.textContent = `${m.slice(11)} UTC · ${ev[m] || 0} eventos · ${al[m] || 0} alertas`; r.appendChild(t); s.appendChild(r);
+    if (al[m]) { const c = document.createElementNS(NS, 'rect'); c.setAttribute('x', i * bw + 1); c.setAttribute('y', base + 6); c.setAttribute('width', bw - 2); c.setAttribute('height', 7); c.setAttribute('rx', 2); c.setAttribute('fill', '#dc2626'); s.appendChild(c); }
+  });
+  const tx = document.createElementNS(NS, 'text'); tx.setAttribute('x', 0); tx.setAttribute('y', 11); tx.textContent = `máx. ${max} eventos/min · franja roja = hay alertas`; s.appendChild(tx);
+  $('grafica').replaceChildren(s);
+}
+
+function pintarConfig() {
+  const c = datos.config; const d = $('config'); d.replaceChildren();
+  [['Cuentas privilegiadas', c.usuarios_privilegiados.join(', ') || '—'], ['Redes permitidas', c.redes_permitidas.join(', ')], ['IoC cargados', c.ioc.join(', ') || '—']]
+    .forEach(([k, v]) => { const x = el('div', null, 'cfg'); x.appendChild(el('b', k)); x.appendChild(el('span', v)); d.appendChild(x); });
+}
+
+function pintarReglas() {
+  const cuenta = {}; datos.alertas.forEach(a => { cuenta[a.rule] = (cuenta[a.rule] || 0) + 1; });
+  const c = $('reglas'); c.replaceChildren();
+  datos.reglas.forEach(r => {
+    const n = cuenta[r.id] || 0; const x = el('div', null, 'regla' + (n ? ' disparada' : ''));
+    const cab = el('div', null, 'regla-cab'); cab.appendChild(el('span', r.id, 'regla-id')); cab.appendChild(badge(SEV[r.sev], 'b-' + r.sev)); x.appendChild(cab);
+    x.appendChild(el('h4', r.nombre)); x.appendChild(el('p', r.desc));
+    const pie = el('div', null, 'regla-pie'); pie.appendChild(el('span', r.origen)); pie.appendChild(el('span', n + (n === 1 ? ' disparo' : ' disparos'), 'disparos' + (n ? ' si' : ''))); x.appendChild(pie);
+    c.appendChild(x);
+  });
+}
+
+async function cargar(forzar) {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' }); datos = await r.json();
+    pintarMetricas(datos.stats); pintarAlertas(); pintarEventos(); pintarGrafica(); pintarConfig(); pintarReglas();
+    $('punto').className = 'punto'; $('estado').textContent = 'en vivo · ' + new Date().toLocaleTimeString();
+  } catch (e) { $('punto').className = 'punto off'; $('estado').textContent = 'sin conexión con el SIEM'; }
+}
+function aplicarTema(oscuro) {
+  document.documentElement.classList.toggle('dark', oscuro);
+  try { localStorage.setItem('siem-tema', oscuro ? 'oscuro' : 'claro'); } catch (e) {}
+}
+let guardado = null; try { guardado = localStorage.getItem('siem-tema'); } catch (e) {}
+aplicarTema(guardado === 'oscuro');
+$('tema').addEventListener('click', () => aplicarTema(!document.documentElement.classList.contains('dark')));
+icono('ico-alertas', TR.alerta); icono('ico-eventos', TR.lista); icono('ico-act', TR.barras); icono('ico-cfg', TR.ajustes); icono('ico-reglas', TR.escudo);
+cargar(); setInterval(cargar, 2000);
+</script>
+</body>
+</html>

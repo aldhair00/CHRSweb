@@ -16,7 +16,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "org.uteq.backend.config",
         "org.uteq.backend.controller",
         "org.uteq.backend.service",
-        "org.uteq.backend.repository"
+        "org.uteq.backend.repository",
+        "org.uteq.backend.siem"
 })
 public class BackendApplication {
 

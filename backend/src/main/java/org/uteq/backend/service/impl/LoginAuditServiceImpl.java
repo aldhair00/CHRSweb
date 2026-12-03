@@ -7,20 +7,26 @@ import org.uteq.backend.dto.AuditLoginMotivo;
 import org.uteq.backend.dto.AuditLoginResultado;
 import org.uteq.backend.service.LoginAuditService;
 import org.uteq.backend.service.NotificacionService;
+import org.uteq.backend.siem.SecurityEventLogger;
 
 @Service
 public class LoginAuditServiceImpl implements LoginAuditService {
 
     private final AuditLoginRepository auditLoginRepository;
     private final NotificacionService notifService;
-    public LoginAuditServiceImpl(AuditLoginRepository auditLoginRepository, NotificacionService notifService) {
+    private final SecurityEventLogger siem;
+    public LoginAuditServiceImpl(AuditLoginRepository auditLoginRepository, NotificacionService notifService,
+                                 SecurityEventLogger siem) {
         this.auditLoginRepository = auditLoginRepository;
         this.notifService = notifService;
+        this.siem = siem;
     }
 
     @Override
     public void logSuccess(String usuarioApp, String usuarioBd,
                            Long idUsuario, HttpServletRequest request) {
+        // SIEM primero: el evento sale aunque falle la auditoría en BD
+        siem.auth("login", "success", null, usuarioApp, getClientIp(request), getUserAgent(request));
         auditLoginRepository.auditLogin(
                 usuarioApp, usuarioBd,
                 AuditLoginResultado.SUCCESS,
@@ -34,6 +40,8 @@ public class LoginAuditServiceImpl implements LoginAuditService {
     public void logFail(String usuarioApp, String usuarioBdOrNull,
                         Long idUsuarioOrNull, AuditLoginMotivo motivo,
                         HttpServletRequest request) {
+        siem.auth("login", "fail", motivo != null ? motivo.name() : null, usuarioApp,
+                getClientIp(request), getUserAgent(request));
         auditLoginRepository.auditLogin(
                 usuarioApp, usuarioBdOrNull,
                 AuditLoginResultado.FAIL,
@@ -46,6 +54,7 @@ public class LoginAuditServiceImpl implements LoginAuditService {
     @Override
     public void logLogout(String usuarioApp, String usuarioBd,
                           Long idUsuario, HttpServletRequest request) {
+        siem.auth("logout", "success", "LOGOUT", usuarioApp, getClientIp(request), getUserAgent(request));
         auditLoginRepository.auditLogin(
                 usuarioApp, usuarioBd,
                 AuditLoginResultado.SUCCESS,

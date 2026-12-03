@@ -1,0 +1,4 @@
+# Indicadores de compromiso (IoC): una IP por línea; lo que sigue a # es comentario.
+# Lista de EJEMPLO tomada del simulador SIEM de clase (rango reservado para documentación, RFC 5737).
+# En un caso real vendría de un aviso del CSIRT. Se recarga sola al guardar el archivo.
+198.51.100.250   # aviso previo del CSIRT (ejemplo de clase)
